@@ -1,16 +1,29 @@
 import { useReducer, useState } from 'react'
+import HistoryButtons from './components/HistoryButtons.jsx'
 import OrderBoard from './components/OrderBoard.jsx'
 import OrderComposer from './components/OrderComposer.jsx'
 import OrderDetails from './components/OrderDetails.jsx'
 import { loadOrders } from './data/orders.js'
-import { createInitialState, queueReducer } from './model/queueReducer.js'
+import {
+  createInitialState,
+  queueReducer,
+  selectOrder,
+} from './model/queueReducer.js'
+import { createHistory, withUndo } from './model/withUndo.js'
+
+// Створюється один раз, під час імпорту: у кожному рендері App отримує той
+// самий ред'юсер.
+const undoableQueue = withUndo(queueReducer)
 
 export default function App() {
-  const [queue, dispatch] = useReducer(queueReducer, null, () =>
-    createInitialState(loadOrders()),
+  const [history, dispatch] = useReducer(undoableQueue, null, () =>
+    createHistory(createInitialState(loadOrders())),
   )
-  // Замовлення, відкрите в «Деталях», або null.
-  const [openedOrder, setOpenedOrder] = useState(null)
+  const queue = history.present
+  // id замовлення, відкритого в «Деталях», або null. У історію не входить:
+  // «Скасувати дію» не закриває й не відкриває «Деталі».
+  const [openedId, setOpenedId] = useState(null)
+  const openedOrder = selectOrder(queue, openedId)
 
   function handlePlace({ customerName, items }) {
     dispatch({
@@ -35,15 +48,21 @@ export default function App() {
       <div className="workspace">
         <OrderComposer onPlace={handlePlace} />
         <main className="queue">
+          <HistoryButtons
+            canUndo={history.past.length > 0}
+            canRedo={history.future.length > 0}
+            onUndo={() => dispatch({ type: 'undo' })}
+            onRedo={() => dispatch({ type: 'redo' })}
+          />
           <OrderDetails
             order={openedOrder}
             dispatch={dispatch}
-            onClose={() => setOpenedOrder(null)}
+            onClose={() => setOpenedId(null)}
           />
           <OrderBoard
             queue={queue}
             dispatch={dispatch}
-            onOpen={(order) => setOpenedOrder(order)}
+            onOpen={(order) => setOpenedId(order.id)}
           />
         </main>
       </div>
