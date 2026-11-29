@@ -1,10 +1,20 @@
-/**
- * §4.6. Частина сторінки з чергою: кнопки історії, «Деталі замовлення» й
- * дошка, усередині <main className="queue">. Зберігає id замовлення,
- * відкритого в «Деталях», і не отримує пропсів.
- *
- * Поки що кидає помилку. Вимоги — у тестах tests/QueuePanel.test.jsx.
- */
+import { useState } from 'react'
+import HistoryButtons from './HistoryButtons.jsx'
+import OrderDetails from './OrderDetails.jsx'
+import OrderBoard from './OrderBoard.jsx'
+import { useQueue } from '../model/queueContext.js'
+import { selectOrder } from '../model/queueReducer.js'
 export default function QueuePanel() {
-  throw new Error('Not implemented: QueuePanel')
+  const [openedId, setOpenedId] = useState(null)
+  const { queue } = useQueue()
+  return (
+    <main className="queue">
+      <HistoryButtons />
+      <OrderDetails
+        order={selectOrder(queue, openedId)}
+        onClose={() => setOpenedId(null)}
+      />
+      <OrderBoard onOpen={(order) => setOpenedId(order.id)} />
+    </main>
+  )
 }

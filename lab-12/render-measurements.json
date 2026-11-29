@@ -1,0 +1,64 @@
+{
+  "4.4": {
+    "toggle": {
+      "App": 2,
+      "StopListProvider": 2,
+      "OrderComposer": 2,
+      "HistoryButtons": 2,
+      "OrderDetails": 2,
+      "OrderBoard": 2,
+      "OrderColumn": 8,
+      "OrderCard": 12
+    },
+    "details": {
+      "App": 2,
+      "StopListProvider": 2,
+      "OrderComposer": 2,
+      "HistoryButtons": 2,
+      "OrderDetails": 2,
+      "OrderBoard": 2,
+      "OrderColumn": 8,
+      "OrderCard": 12
+    }
+  },
+  "4.5": {
+    "toggle": {
+      "QueueProvider": 2,
+      "HistoryButtons": 2,
+      "OrderDetails": 2,
+      "OrderBoard": 2,
+      "OrderColumn": 8,
+      "OrderCard": 12
+    },
+    "details": {
+      "App": 2,
+      "StopListProvider": 2,
+      "QueueProvider": 2,
+      "OrderComposer": 2,
+      "HistoryButtons": 2,
+      "OrderDetails": 2,
+      "OrderBoard": 2,
+      "OrderColumn": 8,
+      "OrderCard": 12
+    }
+  },
+  "4.6": {
+    "toggle": {
+      "QueueProvider": 2,
+      "QueuePanel": 2,
+      "HistoryButtons": 2,
+      "OrderDetails": 2,
+      "OrderBoard": 2,
+      "OrderColumn": 8,
+      "OrderCard": 12
+    },
+    "details": {
+      "QueuePanel": 2,
+      "HistoryButtons": 2,
+      "OrderDetails": 2,
+      "OrderBoard": 2,
+      "OrderColumn": 8,
+      "OrderCard": 12
+    }
+  }
+}

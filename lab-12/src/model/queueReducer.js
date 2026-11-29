@@ -47,7 +47,7 @@ export function createInitialState(orders) {
   const state = {
     orders: { byId: {}, ids: [] },
     customers: { byId: {}, ids: [] },
-    nextNumber: Math.max(...orders.map((order) => order.number)) + 1,
+    nextNumber: Math.max(0, ...orders.map((order) => order.number)) + 1,
   }
   for (const { customer, ...order } of orders) {
     state.orders.byId[order.id] = { ...order, customerId: customer.id }

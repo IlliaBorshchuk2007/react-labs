@@ -1,3 +1,4 @@
+import { useQueue, useQueueDispatch } from '../model/queueContext.js'
 import { useRef } from 'react'
 import { flushSync } from 'react-dom'
 
@@ -5,7 +6,11 @@ import { flushSync } from 'react-dom'
  * «Скасувати дію» й «Повторити дію» для черги. Кожна кнопка вимкнена, коли
  * нема чого скасовувати чи повторювати.
  */
-export default function HistoryButtons({ canUndo, canRedo, onUndo, onRedo }) {
+export default function HistoryButtons() {
+  const { canUndo, canRedo } = useQueue()
+  const dispatch = useQueueDispatch()
+  const onUndo = () => dispatch({ type: 'undo' })
+  const onRedo = () => dispatch({ type: 'redo' })
   const undoRef = useRef(null)
   const redoRef = useRef(null)
 
