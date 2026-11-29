@@ -1,95 +1,142 @@
-import { useRef, useState } from 'react'
+import { startTransition, useActionState } from 'react'
+import { Controller, useForm, useWatch } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { bookingSchema } from '../bookingSchema.js'
+import { sendBooking } from '../api.js'
 import GuestsStepper from './GuestsStepper.jsx'
-import { describeBooking } from '../describeBooking.js'
+
+const defaultValues = {
+  name: '',
+  phone: '',
+  date: '',
+  time: '',
+  guests: 2,
+  comment: '',
+}
 
 export default function BookingForm() {
-  const [booking, setBooking] = useState(null)
-  const [comment, setComment] = useState('')
-  const [guests, setGuests] = useState(2)
-  const nameRef = useRef(null)
-
-  function handleSubmit(e) {
-    e.preventDefault()
-    const formData = new FormData(e.currentTarget)
-    setBooking(Object.fromEntries(formData))
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    setFocus,
+    getValues,
+    trigger,
+    formState: { errors },
+  } = useForm({
+    defaultValues,
+    resolver: zodResolver(bookingSchema),
+    mode: 'onTouched',
+  })
+  const comment = useWatch({ control, name: 'comment' })
+  const [result, dispatch, isPending] = useActionState(
+    async (_previous, booking) => {
+      if (booking === null) return null
+      const response = await sendBooking(booking)
+      if (response.ok) startTransition(() => reset())
+      return response
+    },
+    null,
+  )
+  function onValid(data) {
+    if (isPending) return
+    startTransition(() => dispatch(data))
   }
-
-  function handleKeyDown(e) {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-      e.currentTarget.requestSubmit()
+  function handleReset() {
+    setFocus('name')
+    reset()
+    startTransition(() => dispatch(null))
+  }
+  function handleKeyDown(event) {
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault()
+      event.currentTarget.requestSubmit()
     }
   }
-
-  function handleReset() {
-    setBooking(null)
-    setComment('')
-    setGuests(2)
-    nameRef.current.focus()
-  }
-
+  const fields = [
+    { name: 'name', label: "Ім'я", type: 'text', autoComplete: 'name' },
+    {
+      name: 'phone',
+      label: 'Телефон',
+      type: 'tel',
+      autoComplete: 'tel',
+      placeholder: '+380671234567',
+    },
+    { name: 'date', label: 'Дата', type: 'date' },
+    { name: 'time', label: 'Час', type: 'time' },
+  ]
   return (
     <form
       className="booking-form"
-      onSubmit={handleSubmit}
+      noValidate
+      onSubmit={handleSubmit(onValid)}
       onKeyDown={handleKeyDown}
-      onReset={handleReset}
     >
-      <div className="field">
-        <label>
-          Ім'я
-          <input ref={nameRef} name="name" autoComplete="name" required />
-        </label>
-        <p id="name-error" className="field-error"></p>
-      </div>
-      <div className="field">
-        <label>
-          Телефон
-          <input
-            type="tel"
-            name="phone"
-            autoComplete="tel"
-            placeholder="+380671234567"
-            required
-          />
-        </label>
-        <p id="phone-error" className="field-error"></p>
-      </div>
-      <div className="row">
-        <div className="field">
+      {fields.map(({ name, label, ...attributes }) => (
+        <div className="field" key={name}>
           <label>
-            Дата
-            <input type="date" name="date" required />
+            {label}
+            <input
+              {...attributes}
+              {...register(
+                name,
+                name === 'date'
+                  ? {
+                      onChange: () => {
+                        if (getValues('time')) void trigger('time')
+                      },
+                    }
+                  : {},
+              )}
+              required
+              aria-invalid={!!errors[name]}
+              aria-describedby={`${name}-error`}
+            />
           </label>
-          <p id="date-error" className="field-error"></p>
+          <p id={`${name}-error`} className="field-error">
+            {errors[name]?.message}
+          </p>
         </div>
-        <div className="field">
-          <label>
-            Час
-            <input type="time" name="time" required />
-          </label>
-          <p id="time-error" className="field-error"></p>
-        </div>
-      </div>
-      <GuestsStepper value={guests} onChange={setGuests} />
+      ))}
+      <Controller
+        name="guests"
+        control={control}
+        render={({ field }) => (
+          <GuestsStepper value={field.value} onChange={field.onChange} />
+        )}
+      />
+      <p id="guests-error" className="field-error">
+        {errors.guests?.message}
+      </p>
       <label>
         Коментар
         <textarea
-          name="comment"
+          {...register('comment')}
           maxLength={200}
-          aria-describedby="comment-counter"
-          value={comment}
-          onChange={(e) => setComment(e.target.value)}
+          aria-invalid={!!errors.comment}
+          aria-describedby="comment-counter comment-error"
         />
       </label>
       <p id="comment-counter" className="counter">
         {comment.length} / 200
       </p>
+      <p id="comment-error" className="field-error">
+        {errors.comment?.message}
+      </p>
       <div className="actions">
-        <button type="submit">Забронювати</button>
-        <button type="reset">Очистити</button>
+        <button type="submit" aria-disabled={isPending}>
+          {isPending ? 'Надсилаємо…' : 'Забронювати'}
+        </button>
+        <button type="button" onClick={handleReset}>
+          Очистити
+        </button>
       </div>
-      <p role="status" className="status">
-        {booking && describeBooking(booking)}
+      <p
+        role="status"
+        className={result?.ok === false ? 'status error' : 'status'}
+      >
+        {result?.message}
       </p>
     </form>
   )
