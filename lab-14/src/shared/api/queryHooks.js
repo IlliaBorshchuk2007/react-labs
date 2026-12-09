@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
+import { fetchClient } from './fetchClient.js'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useUser } from '../auth/session.js'
 import {
   moviesQuery,
@@ -25,9 +26,18 @@ export function useTickets() {
   return useQuery(ticketsQuery(user?.email))
 }
 export function useBooking(sessionId) {
+  const client = useQueryClient()
   const session = useQuery(sessionQuery(sessionId))
-  return {
-    session,
-    book: { mutate: () => {}, isPending: false, isError: false, error: null },
-  }
+  const book = useMutation({
+    mutationFn: (seats) => fetchClient.post('/bookings', { sessionId, seats }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['tickets'] })
+      void client.invalidateQueries({ queryKey: ['sessions'] })
+    },
+    onError: (error) => {
+      if (error.status === 409)
+        void client.invalidateQueries({ queryKey: ['sessions'] })
+    },
+  })
+  return { session, book }
 }
