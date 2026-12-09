@@ -34,3 +34,6 @@ test('жанр разом із пошуком', () =>
   expect(filterBooks(books, 'космос', 'science')).toEqual([books[0]]))
 test('порожній пошук', () =>
   expect(filterBooks(books, '', 'all')).toEqual(books))
+
+test('жанр не скасовує умову пошуку', () =>
+  expect(filterBooks(books, 'місто', 'science')).toEqual([]))
