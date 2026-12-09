@@ -1,77 +1,71 @@
-import { useEffect, useState } from 'react'
-import { getToken } from '../auth/session.js'
-import { HttpError } from './HttpError.js'
-
-// Хуки даних вкладок fetch і Axios: запит в ефекті, стан — у компоненті. Що
-// повертає кожен хук, описано в useApi.js.
-//
-// Стартовий проєкт: обидві вкладки поки працюють через ці хуки з fetch
-// просто в ефекті, без API-клієнта. Вони не скасовують запиту, не
-// відкидають відповіді, яка прийшла запізно, не помічають, що сервер
-// недоступний, а «Спробувати ще» нічого не робить. У §4.4 ви переписуєте
-// useRequest і useBooking на клієнт вкладки (useClient() з client.js).
+import { useEffect, useRef, useState } from 'react'
+import { useClient } from './client.js'
 function useRequest(path) {
-  const [response, setResponse] = useState(null)
-
+  const client = useClient()
+  const [result, setResult] = useState(null)
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
-    const token = getToken()
-    fetch(`/api${path}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    }).then(async (answer) => {
-      setResponse({ status: answer.status, body: await answer.json() })
-    })
-  }, [path])
-
-  const failed = response !== null && response.status >= 400
+    const controller = new AbortController()
+    const { signal } = controller
+    client.get(path, { signal }).then(
+      (data) => {
+        if (!signal.aborted) setResult({ path, client, data, error: null })
+      },
+      (error) => {
+        if (!signal.aborted) setResult({ path, client, error })
+      },
+    )
+    return () => controller.abort()
+  }, [client, path, attempt])
+  const current =
+    result?.path === path && result?.client === client ? result : null
   return {
-    data: failed ? undefined : response?.body,
-    isPending: response === null,
-    isError: failed,
-    error: failed
-      ? new HttpError(response.status, response.body.message, response.body)
-      : null,
-    refetch: () => {},
+    data: current?.data,
+    isPending: !current,
+    isError: !!current?.error,
+    error: current?.error ?? null,
+    refetch: () => setAttempt((n) => n + 1),
   }
 }
-
 export function useMovies() {
   return useRequest('/movies')
 }
-
-export function useMovie(movieId) {
-  return useRequest(`/movies/${movieId}`)
+export function useMovie(id) {
+  return useRequest('/movies/' + id)
 }
-
-export function useMovieSessions(movieId) {
-  return useRequest(`/sessions?movieId=${movieId}`)
+export function useMovieSessions(id) {
+  return useRequest('/sessions?movieId=' + encodeURIComponent(id))
 }
-
 export function useDaySessions(day) {
-  return useRequest(`/sessions?day=${day}`)
+  return useRequest('/sessions?day=' + encodeURIComponent(day))
 }
-
 export function useTickets() {
   return useRequest('/tickets')
 }
-
-// Бронювання стартового проєкту надсилає запит і викликає onSuccess, хоч би
-// що відповів сервер.
 export function useBooking(sessionId) {
-  const session = useRequest(`/sessions/${sessionId}`)
-
-  function mutate(seats, { onSuccess } = {}) {
-    fetch('/api/bookings', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${getToken()}`,
-      },
-      body: JSON.stringify({ sessionId, seats }),
-    }).then(() => onSuccess?.())
+  const client = useClient()
+  const session = useRequest('/sessions/' + sessionId)
+  const [state, setState] = useState({
+    isPending: false,
+    isError: false,
+    error: null,
+  })
+  const pending = useRef(false)
+  async function mutate(seats, { onSuccess, onError } = {}) {
+    if (pending.current) return
+    pending.current = true
+    setState({ isPending: true, isError: false, error: null })
+    try {
+      const data = await client.post('/bookings', { sessionId, seats })
+      setState({ isPending: false, isError: false, error: null })
+      onSuccess?.(data)
+    } catch (error) {
+      setState({ isPending: false, isError: true, error })
+      if (error.status === 409) session.refetch()
+      onError?.(error)
+    } finally {
+      pending.current = false
+    }
   }
-
-  return {
-    session,
-    book: { mutate, isPending: false, isError: false, error: null },
-  }
+  return { session, book: { ...state, mutate } }
 }
